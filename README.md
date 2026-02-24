@@ -1,83 +1,23 @@
-Chest X-Ray Triage & Multi Label Classification
+# Chest X-Ray Triage and Classification
 
-This project implements a two-stage computer vision pipeline for chest X-ray analysis using the NIH Chest X-ray dataset.
+This project implements a two-stage pipeline to analyse chest X-ray on the NIH ChestX-ray dataset.
 
-Instead of training a single multi-label model on all images, the pipeline mirrors a more realistic clinical flow:
+The first stage involes clinical triage i.e. assessing whether or not something is wrong with the just the x-ray. This project doesn't consider other data present in the dataset. Used a Resnet18 with GradCAM analysis to classify triage. and a similar model to do multi-label classification.
 
-Stage 1: Detect whether a chest X-ray is normal or abnormal
+<img width="384" height="772" alt="pnormalvspabnormal" src="https://github.com/user-attachments/assets/e45e1b67-4692-4be9-847e-f5cbe5ab3219" />
 
-Stage 2: If abnormal, predict which pathologies are present (multi-label)
+<img width="1025" height="476" alt="gradcam" src="https://github.com/user-attachments/assets/fe23c7a6-d73d-4608-a921-f45529f1f385" />
 
-The focus is on model design, efficiency, and interpretability, not just accuracy.
+AUC - 0.75 and F1 - 0.72
 
-Stage 1 — Binary Abnormality Classifier
+The second stage involved 14 class binary labelling. One image can have multiple diseases. I used a seperate Resnet34 trained on only those images that the first model classified as abnormal. Using the ground truths from the original dataset as validation.
 
-Model: ResNet-18 (ImageNet pretrained)
+<img width="394" height="703" alt="gradcam resnet34" src="https://github.com/user-attachments/assets/4008deb7-e782-4355-8898-8042c2426dac" />
 
-Task: Normal vs Abnormal
+<img width="718" height="630" alt="metrics" src="https://github.com/user-attachments/assets/bb69eec8-ad87-4fa3-a461-b84986990e44" />
 
-Loss: Binary Cross-Entropy
+Caveats:
 
-Output: Probability of abnormality
-
-Explainability: Grad-CAM used to verify spatial focus
-
-All images are run through this model once, and the abnormality scores are cached to avoid repeated inference.
-
-Stage 2 — Multi-Label Disease Classification
-
-Training data: Only images flagged as abnormal by Stage 1
-
-Model: ResNet-18 / ResNet-34 / EfficientNet-B0 (ImageNet pretrained)
-
-Task: Multi-label prediction of 14 thoracic diseases
-
-Loss: BCEWithLogitsLoss (independent labels, not mutually exclusive)
-
-Metrics: Per-class AUROC
-
-Optimisations:
-
-Mixed precision (AMP)
-
-Learning rate scheduling
-
-Checkpointing
-
-Explainability (Grad-CAM)
-
-Class-specific Grad-CAM is generated for Stage-2 predictions
-
-Some diseases show strong anatomical alignment (e.g. cardiomegaly, effusion)
-
-Others exhibit weaker or spurious activations due to:
-
-Class imbalance
-
-Subtle radiographic signals
-
-Limited spatial resolution
-
-These limitations are discussed explicitly as part of the analysis.
-
-Key Design Decisions
-
-Two-stage hierarchy reduces noise from normal images
-
-Binary gating improves multi-label learning signal
-
-Lightweight backbones keep the project GPU-friendly and reproducible
-
-Explainability is treated as a first-class component, not an afterthought
-
-Outcome
-
-The final system achieves reasonable per-class AUROC scores while remaining:
-
-Interpretable
-
-Computationally efficient
-
-Aligned with real clinical decision flows
-
-This project was built for portfolio and postgraduate (MSc AI / Data Science) applications, prioritizing clarity of reasoning over benchmark chasing.
+1. Could not understand why the first model didn't look at the normal chest cavity while deciding it was normal. This inflated the recall (which is not terrible for triage but AUC may have suffered because of it).
+2. Resnet18 for the second model didn't work. Didn't look at the chest cavity at all.
+3. Freezing the first model and changing the last head wasn't great because it basically invalidated the first model's purpose and led to worse results.
